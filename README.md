@@ -2,7 +2,7 @@
 
 Página pública, autocontenida y de solo lectura para contrastar el AS-IS observado con el TO-BE del rediseño de Checkout.
 
-**Página:** https://crruizp.github.io/checkout-as-is-to-be-review/
+**Página:** https://checkout-as-is-to-be-review.crruizp.chatgpt.site/
 
 ## Contenido
 
