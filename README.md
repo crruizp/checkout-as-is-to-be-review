@@ -2,6 +2,8 @@
 
 Página pública, autocontenida y de solo lectura para contrastar el AS-IS observado con el TO-BE del rediseño de Checkout.
 
+**Página:** https://crruizp.github.io/checkout-as-is-to-be-review/
+
 ## Contenido
 
 - 18 familias de reglas con evidencia, intención, brecha y dependencias.
@@ -17,4 +19,4 @@ Las reglas pendientes no son acuerdos y la página no acredita configuración ru
 python3 build_site.py
 ```
 
-El script lee el CSV original desde `../source/checkout-dudas-estimacion.csv` y genera `index.html` y `404.html`.
+El script requiere el paquete de trabajo local no publicado: lee el CSV desde `../source/checkout-dudas-estimacion.csv` y las fichas desde `../checkout-discovery-rag/knowledge/asis.json`; después genera `index.html` y `404.html`.
