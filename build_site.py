@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent
 QUESTIONS_CSV = ROOT.parent / "source" / "checkout-dudas-estimacion.csv"
 RAG_ASIS = ROOT.parent / "checkout-discovery-rag" / "knowledge" / "asis.json"
+RAG_TAGGEO = ROOT.parent / "checkout-discovery-rag" / "knowledge" / "asis-taggeo.json"
 
 
 def source_label(url: str) -> str:
@@ -54,7 +55,9 @@ def load_questions() -> list[dict]:
 
 
 def load_evidence() -> list[dict]:
-    document = json.loads(RAG_ASIS.read_text(encoding="utf-8"))
+    records = []
+    for path in (RAG_ASIS, RAG_TAGGEO):
+        records.extend(json.loads(path.read_text(encoding="utf-8"))["records"])
     return [
         {
             "id": row["id"],
@@ -67,7 +70,7 @@ def load_evidence() -> list[dict]:
             "tags": row.get("tags", []),
             "dependencies": row.get("dependencies", []),
         }
-        for row in document["records"]
+        for row in records
     ]
 
 
@@ -234,6 +237,33 @@ CONTRASTS = [
         "deps": ["Analytics", "Producto", "QA", "Release"],
         "questions": ["D36", "D37", "D38"], "rag": ["ASIS-18", "AUDIT-03"],
     },
+    {
+        "id": "R19", "scope": "Taggeo", "status": "Conflicto",
+        "rule": "Guía, DataLayer, GTM y BigQuery son evidencias distintas",
+        "asis": "iOS y Android conservan begin_checkout heredado; Web mezcla ATG y V1. En Web, shipping y payment aparecen en DataLayer pero no en BigQuery para el corte analizado.",
+        "tobe": "Cada evento del rediseño debe acreditarse de punta a punta: contrato, disparo semántico, DataLayer o SDK, tag/request y registro final en BigQuery.",
+        "gap": "La presencia del nombre del evento no prueba implementación completa ni medición; faltan recorridos controlados y evidencia correlacionada por canal.",
+        "deps": ["Analytics", "QA", "Checkout Apps", "Checkout Web", "GTM"],
+        "questions": ["D36", "D37", "D38"], "rag": ["TAGGEO-01", "TAGGEO-02", "TAGGEO-05", "TAGGEO-06", "TAGGEO-07"],
+    },
+    {
+        "id": "R20", "scope": "Taggeo", "status": "Falta decisión",
+        "rule": "Contrato canónico de parámetros de evento e item",
+        "asis": "El corte mezcla omisión, not set, nil, texto libre, mayúsculas, index base 1 y nombres heredados. Android además llega con item_params vacío y un índice mapeado desde quantity.",
+        "tobe": "La guía debe fijar por parámetro tipo, obligatoriedad, nivel, normalización, valor por defecto y ejemplos válidos para los tres eventos y cada canal.",
+        "gap": "Confirmar si V1 sigue vigente o V2 la sustituye, y cerrar sentinelas como na/0.00, minúsculas, index base 0, categorías, pago y delivery_date.",
+        "deps": ["Analytics", "Arquitectura de datos", "Checkout Apps", "Checkout Web", "Catálogo", "Logística"],
+        "questions": ["D36", "D37"], "rag": ["TAGGEO-03", "TAGGEO-05", "TAGGEO-09"],
+    },
+    {
+        "id": "R21", "scope": "Salida", "status": "Dependencia",
+        "rule": "Publicación GTM, no duplicidad y criterio de rollback",
+        "asis": "El workspace JF - Eventos de checkout contiene tags V1 y cambios a triggers ATG, pero está pendiente de VoBo y publicación. Configurado no equivale a activo.",
+        "tobe": "La salida necesita owner, versión de contenedor, ventana de publicación, validación posterior, monitoreo de duplicados y rollback por canal.",
+        "gap": "Identificar aprobador y demostrar que begin_checkout se dispara solo al llegar, y que shipping/payment llegan a BigQuery sin triggers falsos.",
+        "deps": ["Analytics", "GTM", "Release", "QA", "Producto"],
+        "questions": ["D36", "D37", "D38"], "rag": ["TAGGEO-04", "TAGGEO-07", "TAGGEO-08", "TAGGEO-10"],
+    },
 ]
 
 
@@ -273,11 +303,11 @@ TEMPLATE = r'''<!doctype html>
   <nav class="tabs" aria-label="Vistas"><div class="shell tab-row"><button class="tab" data-panel="contrast" aria-selected="true">Contraste de reglas</button><button class="tab" data-panel="evidence" aria-selected="false">Evidencia RAG</button><button class="tab" data-panel="questions" aria-selected="false">Dudas</button><button class="tab" data-panel="dependencies" aria-selected="false">Dependencias</button></div></nav>
   <main class="shell">
     <section class="panel" id="contrast"><div class="section-head"><h2>AS‑IS / TO‑BE</h2><p>Cada fila separa la conducta observada, la intención del rediseño y la brecha que necesita una decisión o una entrega externa. “Coincide” significa alineación conceptual, no aprobación del alcance.</p></div><div class="controls"><input class="control" id="ruleSearch" placeholder="Buscar regla, duda, dependencia o ID RAG" aria-label="Buscar reglas"><select class="control" id="ruleStatus" aria-label="Estado de contraste"><option value="">Todos los estados</option></select><select class="control" id="ruleScope" aria-label="Dominio"><option value="">Todos los dominios</option></select></div><p class="count" id="ruleShown"></p><div class="ledger-wrap"><table class="ledger"><thead><tr><th>Regla</th><th>AS‑IS observado</th><th>TO‑BE del rediseño</th><th>Duda o dependencia</th><th>Estado / evidencia</th></tr></thead><tbody id="ruleRows"></tbody></table></div></section>
-    <section class="panel" id="evidence" hidden><div class="section-head"><h2>Evidencia curada</h2><p>Las 112 fichas de `asis.json`: AS‑IS Web/backend, evidencia Pocket y referencias de estimación. Se omiten vínculos privados, pero se conservan ID, estado, alcance, resumen y siguiente paso.</p></div><div class="controls"><input class="control" id="eSearch" placeholder="Buscar ID, regla, alcance o dependencia" aria-label="Buscar evidencia"><select class="control" id="eStatus" aria-label="Estado de evidencia"><option value="">Todos los estados</option></select><select class="control" id="eCategory" aria-label="Categoría"><option value="">Todas las categorías</option></select></div><p class="count" id="eShown"></p><div class="evidence-list" id="eRows"></div></section>
+    <section class="panel" id="evidence" hidden><div class="section-head"><h2>Evidencia curada</h2><p>Las 112 fichas AS‑IS/Pocket/estimación y 10 fichas del manual de taggeo. Se omiten vínculos privados, pero se conservan ID, estado, alcance, resumen y siguiente paso.</p></div><div class="controls"><input class="control" id="eSearch" placeholder="Buscar ID, regla, alcance o dependencia" aria-label="Buscar evidencia"><select class="control" id="eStatus" aria-label="Estado de evidencia"><option value="">Todos los estados</option></select><select class="control" id="eCategory" aria-label="Categoría"><option value="">Todas las categorías</option></select></div><p class="count" id="eShown"></p><div class="evidence-list" id="eRows"></div></section>
     <section class="panel" id="questions" hidden><div class="section-head"><h2>Registro de dudas</h2><p>Las 38 preguntas del corte original, ordenadas por prioridad. P0 impide estimar sin asumir; P1 ajusta rango o QA; Salida condiciona lanzamiento y medición.</p></div><div class="controls"><input class="control" id="qSearch" placeholder="Buscar pregunta, equipo, misión o folio" aria-label="Buscar dudas"><select class="control" id="qPriority" aria-label="Prioridad"><option value="">Todas las prioridades</option><option>P0</option><option>P1</option><option>Salida</option></select><select class="control" id="qKind" aria-label="Tipo"><option value="">Todos los tipos</option></select></div><p class="count" id="qShown"></p><div class="qgrid" id="qRows"></div></section>
     <section class="panel" id="dependencies" hidden><div class="section-head"><h2>Dependencias verificables</h2><p>Agrupación por equipo o capacidad. Cada elemento indica qué reglas y dudas esperan una decisión, contrato, fixture, flag o evidencia de runtime.</p></div><div class="controls"><input class="control" id="depSearch" placeholder="Buscar equipo, regla o duda" aria-label="Buscar dependencias"><select class="control" id="depState" aria-label="Estado relacionado"><option value="">Todos los estados</option></select><span></span></div><p class="count" id="depShown"></p><div class="deps" id="depRows"></div></section>
   </main>
-  <footer class="footer"><div class="shell footer-grid"><div class="public-note"><b>Fuentes del corte:</b> RAG de Checkout, código fijado por commit, registro de dudas, Jira/BRD/Figma al 2 dic y AS‑IS al 3 dic 2026. No acredita flags activos, tráfico, binarios publicados ni aprobación humana.</div><a class="toplink" href="#top">Volver arriba</a></div></footer>
+  <footer class="footer"><div class="shell footer-grid"><div class="public-note"><b>Fuentes del corte:</b> RAG de Checkout, código fijado por commit, registro de dudas, Jira/BRD/Figma y manual de taggeo al 2 dic, AS‑IS al 3 dic 2026. No acredita flags activos, tráfico, binarios publicados ni aprobación humana.</div><a class="toplink" href="#top">Volver arriba</a></div></footer>
   <script type="application/json" id="data">__DATA__</script>
   <script>
   const DATA=JSON.parse(document.getElementById('data').textContent),$=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
