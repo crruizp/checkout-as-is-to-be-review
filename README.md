@@ -9,6 +9,8 @@ Página pública, autocontenida y de solo lectura para contrastar el AS-IS obser
 - 18 familias de reglas con evidencia, intención, brecha y dependencias.
 - 112 fichas curadas de `asis.json`, publicadas sin URLs privadas.
 - 38 dudas del registro original, sin enlaces directos a herramientas privadas.
+- Un ejemplo concreto por duda para facilitar refinamiento y cierre.
+- Roadmap sugerido de IA con cinco fases, entregables y compuertas humanas.
 - Vista agregada de equipos y capacidades que bloquean decisiones o contratos.
 
 Las reglas pendientes no son acuerdos y la página no acredita configuración runtime, tráfico, binarios publicados ni aprobación humana.
